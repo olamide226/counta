@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:counta/core/services/counting/block_client.dart';
 import 'package:counta/domain/account/account.dart';
 import 'package:counta/domain/counting/block_service.dart';
+import 'package:counta/domain/counting/trial.dart';
 
 /// A recorded request, so the tests can assert what actually went out rather
 /// than only what came back.
@@ -770,6 +771,60 @@ void main() {
         clientAnswering(503, {'error': 'provider_unavailable'}).deleteAccount(),
         throwsA(isA<BlockProviderUnavailable>()),
       );
+    });
+  });
+
+  group('BlockClient.claimTrial', () {
+    const ios = DeviceProof(
+      platform: 'ios',
+      field: 'device_token',
+      token: 'dc-token',
+    );
+
+    test('sends the proof under its own field and reads a grant', () async {
+      final client = clientAnswering(200, {
+        'granted': true,
+        'credits': 20,
+        'balance': 20,
+      });
+      addTearDown(client.dispose);
+
+      final outcome = await client.claimTrial(ios);
+
+      expect(
+        outcome,
+        isA<TrialGranted>()
+            .having((o) => o.credits, 'credits', 20)
+            .having((o) => o.balance, 'balance', 20),
+      );
+      expect(sent.single.request.url.path, endsWith('/voice-block/trial'));
+      expect(sent.single.body, {'platform': 'ios', 'device_token': 'dc-token'});
+    });
+
+    test('a trial already had is an answer, not a failure', () async {
+      final client = clientAnswering(200, {
+        'granted': false,
+        'reason': 'already_claimed',
+      });
+      addTearDown(client.dispose);
+      expect(await client.claimTrial(ios), isA<TrialAlreadyClaimed>());
+    });
+
+    test('a proof Apple or Google rejects is refused for good', () async {
+      final client = clientAnswering(400, {'error': 'invalid_attestation'});
+      addTearDown(client.dispose);
+      expect(await client.claimTrial(ios), isA<TrialRefused>());
+    });
+
+    test('no gate, or no decision, is worth asking again later', () async {
+      for (final (status, error) in [
+        (409, 'platform_unsupported'),
+        (503, 'attestation_unavailable'),
+      ]) {
+        final client = clientAnswering(status, {'error': error});
+        addTearDown(client.dispose);
+        expect(await client.claimTrial(ios), isA<TrialNotOffered>());
+      }
     });
   });
 }

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../domain/account/account.dart';
 import '../../../domain/counting/block_service.dart';
+import '../../../domain/counting/trial.dart';
 
 /// Talks to the `voice-block` Supabase Edge Function, and is the only thing
 /// that does.
@@ -11,7 +12,7 @@ import '../../../domain/counting/block_service.dart';
 /// Every documented status becomes a [BlockFailure] subtype; nothing from
 /// `package:http` and no bare [Exception] escapes. See `supabase/README.md`
 /// for the contract this implements.
-class BlockClient implements BlockService, AccountBackend {
+class BlockClient implements BlockService, AccountBackend, TrialClaimer {
   BlockClient({
     required Uri functionUrl,
     required Future<String?> Function() accessToken,
@@ -154,6 +155,33 @@ class BlockClient implements BlockService, AccountBackend {
   }
 
   @override
+  Future<TrialOutcome> claimTrial(DeviceProof proof) async {
+    final body = await _post(_trialUrl, {
+      'platform': proof.platform,
+      proof.field: proof.token,
+    });
+    switch (body.status) {
+      case 200:
+        return body.json['granted'] == true
+            ? TrialGranted(
+                credits: _asInt(body.json['credits']) ?? 0,
+                balance: _asInt(body.json['balance']),
+              )
+            : const TrialAlreadyClaimed();
+      // Apple or Google read the proof and said no; the same build on the
+      // same device will not pass later either.
+      case 400:
+        return const TrialRefused();
+      // No gate for this platform on the server yet, or one that could not
+      // decide: unclaimed, and worth asking on a later launch.
+      case 409 || 503:
+        return const TrialNotOffered();
+      default:
+        throw _commonFailure(body);
+    }
+  }
+
+  @override
   Future<int> claimGuestMinutes(String guestAccessToken) async {
     final body = await _post(_mergeUrl, {'guest_token': guestAccessToken});
     switch (body.status) {
@@ -175,6 +203,8 @@ class BlockClient implements BlockService, AccountBackend {
     final body = await _post(_deleteAccountUrl, const {});
     if (body.status != 200) throw _commonFailure(body);
   }
+
+  Uri get _trialUrl => _functionUrl.replace(path: '${_functionUrl.path}/trial');
 
   Uri get _mergeUrl => _functionUrl.replace(path: '${_functionUrl.path}/merge');
 

@@ -10,6 +10,7 @@ import '../../../core/services/counting/audio_source.dart';
 import '../../../core/services/counting/deepgram_socket.dart';
 import '../../../domain/validation/phrase_validator.dart';
 import 'latency_stats.dart';
+import 'motion_recorder_screen.dart';
 import '../../../domain/counting/counting_engine.dart';
 import '../../../domain/counting/speech_socket.dart';
 import '../../../domain/counting/transcript_segment.dart';
@@ -389,6 +390,13 @@ class _StreamingDebugScreenState extends State<StreamingDebugScreen> {
       appBar: AppBar(
         title: const Text('Streaming Spike Debug'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.headphones),
+            tooltip: 'AirPods Motion Recorder',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MotionRecorderScreen()),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.download),
             tooltip: 'Export Transcript Fixture JSON',

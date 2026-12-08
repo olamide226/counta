@@ -6,6 +6,10 @@ import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import android.util.Base64
+import com.google.android.play.core.integrity.IntegrityManagerFactory
+import com.google.android.play.core.integrity.IntegrityTokenRequest
+import java.security.SecureRandom
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -14,6 +18,12 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.ruachtech.counta/device_proof",
+        ).setMethodCallHandler { call, result ->
+            if (call.method == "token") integrityToken(result) else result.notImplemented()
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.ruachtech.counta/voice_session",
@@ -100,5 +110,25 @@ class MainActivity : FlutterActivity() {
             }
         }
         return false
+    }
+
+    /**
+     * A Play Integrity token for the free trial: the server asks Google
+     * whether this is a genuine copy of Counta from Play on a real device.
+     * Null when Play cannot answer (no Play services, a sideloaded build).
+     */
+    private fun integrityToken(result: MethodChannel.Result) {
+        val nonce = ByteArray(24).also { SecureRandom().nextBytes(it) }
+        val request = IntegrityTokenRequest.builder()
+            .setNonce(Base64.encodeToString(nonce, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING))
+            .build()
+        try {
+            IntegrityManagerFactory.create(applicationContext)
+                .requestIntegrityToken(request)
+                .addOnSuccessListener { result.success(it.token()) }
+                .addOnFailureListener { result.success(null) }
+        } catch (e: Exception) {
+            result.success(null)
+        }
     }
 }

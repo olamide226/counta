@@ -130,4 +130,6 @@ dependencies {
     // NotificationCompat / ServiceCompat for VoiceSessionService; 1.17 for
     // Android 16 Live Updates (setRequestPromotedOngoing, setShortCriticalText).
     implementation("androidx.core:core-ktx:1.17.0")
+    // Play Integrity, the proof of a genuine install the free trial needs.
+    implementation("com.google.android.play:integrity:1.4.0")
 }

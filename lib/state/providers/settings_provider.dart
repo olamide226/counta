@@ -73,6 +73,13 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     await _repository.saveSettings(updated);
   }
 
+  Future<void> markTrialSettled() async {
+    if (state.trialSettled) return;
+    final updated = state.copyWith(trialSettled: true);
+    state = updated;
+    await _repository.saveSettings(updated);
+  }
+
   Future<void> markLiveUpdatesOffered() async {
     if (state.liveUpdatesOffered) return;
     final updated = state.copyWith(liveUpdatesOffered: true);
