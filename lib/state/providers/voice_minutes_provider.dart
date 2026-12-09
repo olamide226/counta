@@ -5,8 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/services/counting/abandoned_blocks.dart';
+import '../../core/services/device_proof_service.dart';
 import '../../domain/counting/block_service.dart';
+import '../../domain/counting/trial.dart';
 import 'hive_providers.dart';
+import 'settings_provider.dart';
 import 'supabase_providers.dart';
 
 /// What the session that just ended cost.
@@ -329,5 +332,42 @@ Future<void> _settleThenRefresh(Ref ref, VoiceMinutesNotifier notifier) async {
       debugPrint('Abandoned blocks not settled: $error');
     }
   }
+  await _claimTrialOnce(ref);
   await notifier.refresh();
+}
+
+/// Free minutes paid by the trial on this launch, for the one message that
+/// says so. Null until then, and after the message is shown.
+final trialGrantedProvider = StateProvider<int?>((ref) => null);
+
+final deviceProofServiceProvider = Provider<DeviceProofService>(
+  (ref) => DeviceProofService(),
+);
+
+/// Asks for the free trial until it has a final answer on this phone. Every
+/// failure is quiet: the user still has whatever minutes they had, and a
+/// later launch asks again.
+Future<void> _claimTrialOnce(Ref ref) async {
+  final claimer = ref.read(blockClientProvider);
+  final proofs = ref.read(deviceProofServiceProvider);
+  if (claimer == null || !proofs.supported) return;
+  try {
+    await ref.read(hiveInitProvider.future);
+    if (ref.read(settingsProvider).trialSettled) return;
+    final proof = await proofs.prove();
+    if (proof == null) return;
+    final outcome = await claimer.claimTrial(proof);
+    switch (outcome) {
+      case TrialGranted(:final credits):
+        await ref.read(settingsProvider.notifier).markTrialSettled();
+        if (credits > 0)
+          ref.read(trialGrantedProvider.notifier).state = credits;
+      case TrialAlreadyClaimed() || TrialRefused():
+        await ref.read(settingsProvider.notifier).markTrialSettled();
+      case TrialNotOffered():
+        break;
+    }
+  } catch (error) {
+    debugPrint('Free trial not claimed yet: $error');
+  }
 }

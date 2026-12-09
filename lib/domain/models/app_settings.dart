@@ -42,6 +42,11 @@ class AppSettings {
   @HiveField(9, defaultValue: false)
   final bool liveUpdatesOffered;
 
+  /// Whether the free trial has had a final answer on this phone: paid,
+  /// already had, or refused. Until then it is asked for at each launch.
+  @HiveField(10, defaultValue: false)
+  final bool trialSettled;
+
   const AppSettings({
     required this.themeModeChoice,
     required this.themeId,
@@ -53,6 +58,7 @@ class AppSettings {
     required this.keepScreenOn,
     this.voiceDisclosureSeen = false,
     this.liveUpdatesOffered = false,
+    this.trialSettled = false,
   });
 
   factory AppSettings.defaults() {
@@ -80,6 +86,7 @@ class AppSettings {
     bool? keepScreenOn,
     bool? voiceDisclosureSeen,
     bool? liveUpdatesOffered,
+    bool? trialSettled,
   }) {
     return AppSettings(
       themeModeChoice: themeModeChoice ?? this.themeModeChoice,
@@ -93,6 +100,7 @@ class AppSettings {
       keepScreenOn: keepScreenOn ?? this.keepScreenOn,
       voiceDisclosureSeen: voiceDisclosureSeen ?? this.voiceDisclosureSeen,
       liveUpdatesOffered: liveUpdatesOffered ?? this.liveUpdatesOffered,
+      trialSettled: trialSettled ?? this.trialSettled,
     );
   }
 }

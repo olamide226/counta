@@ -27,13 +27,14 @@ class AppSettingsAdapter extends TypeAdapter<AppSettings> {
       keepScreenOn: fields[7] as bool,
       voiceDisclosureSeen: fields[8] == null ? false : fields[8] as bool,
       liveUpdatesOffered: fields[9] == null ? false : fields[9] as bool,
+      trialSettled: fields[10] == null ? false : fields[10] as bool,
     );
   }
 
   @override
   void write(BinaryWriter writer, AppSettings obj) {
     writer
-      ..writeByte(10)
+      ..writeByte(11)
       ..writeByte(0)
       ..write(obj.themeModeChoice)
       ..writeByte(1)
@@ -53,7 +54,9 @@ class AppSettingsAdapter extends TypeAdapter<AppSettings> {
       ..writeByte(8)
       ..write(obj.voiceDisclosureSeen)
       ..writeByte(9)
-      ..write(obj.liveUpdatesOffered);
+      ..write(obj.liveUpdatesOffered)
+      ..writeByte(10)
+      ..write(obj.trialSettled);
   }
 
   @override

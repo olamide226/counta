@@ -257,6 +257,22 @@ class _CounterScreenState extends ConsumerState<CounterScreen>
 
     // Here rather than at the call sites, so a session that ends by erroring
     // out clears its notification too.
+    // The free trial paid on this launch: say so once, where voice starts.
+    ref.listen<int?>(trialGrantedProvider, (_, credits) {
+      if (credits == null) return;
+      ref.read(trialGrantedProvider.notifier).state = null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'You have $credits free voice minutes. Tap the mic to try '
+            'counting by voice.',
+          ),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    });
+
     ref.listen<SessionController>(sessionControllerProvider, (prev, next) {
       final wasActive = prev?.isVoiceActive ?? false;
       if (wasActive == next.isVoiceActive) return;

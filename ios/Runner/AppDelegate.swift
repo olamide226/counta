@@ -1,3 +1,4 @@
+import DeviceCheck
 import Flutter
 import UIKit
 
@@ -12,5 +13,29 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    registerDeviceProof(messenger: engineBridge.applicationRegistrar.messenger())
+  }
+
+  /// A DeviceCheck token for the free trial: the server asks Apple whether
+  /// this device has had it, so a reinstall cannot claim it twice. Nil on a
+  /// simulator, where DeviceCheck is not supported.
+  private func registerDeviceProof(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "com.ruachtech.counta/device_proof",
+      binaryMessenger: messenger
+    )
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "token" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard DCDevice.current.isSupported else {
+        result(nil)
+        return
+      }
+      DCDevice.current.generateToken { data, _ in
+        DispatchQueue.main.async { result(data?.base64EncodedString()) }
+      }
+    }
   }
 }
